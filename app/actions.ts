@@ -1,5 +1,9 @@
 "use server"
 
+import { createHash } from "crypto"
+import { revalidatePath } from "next/cache"
+import { cookies } from "next/headers"
+import { redirect } from "next/navigation"
 import { createClient } from "@/lib/supabase/server"
 
 export type Subscription = {
@@ -29,6 +33,206 @@ export type FormState = {
   success: boolean
   message: string
   subscriptionId?: string
+}
+
+export type BookingRecord = {
+  id: string
+  name: string
+  address: string
+  tamil_month: string
+  paksha: string
+  tithi: string
+  english_date: string
+  acharryan: string | null
+  created_at: string
+  updated_at: string
+  deleted_at: string | null
+}
+
+export type BookingUpdateInput = {
+  name: string
+  address: string
+  tamil_month: string
+  paksha: string
+  tithi: string
+  english_date: string
+  acharryan: string
+}
+
+const ADMIN_COOKIE_NAME = "admin_session"
+const ADMIN_USERNAME = process.env.ADMIN_USERNAME || "admin"
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "admin123"
+const ADMIN_SESSION_SECRET = process.env.ADMIN_SESSION_SECRET || "change-me"
+
+function createAdminSessionValue() {
+  return createHash("sha256")
+    .update(`${ADMIN_USERNAME}:${ADMIN_SESSION_SECRET}`)
+    .digest("hex")
+}
+
+function verifyAdminSession(value?: string | null) {
+  return Boolean(value && value === createAdminSessionValue())
+}
+
+export async function isAdminAuthenticated() {
+  const cookieStore = await cookies()
+  return verifyAdminSession(cookieStore.get(ADMIN_COOKIE_NAME)?.value)
+}
+
+export async function loginAdmin(
+  prevState: FormState,
+  formData: FormData
+): Promise<FormState> {
+  const username = String(formData.get("username") || "").trim()
+  const password = String(formData.get("password") || "").trim()
+  const nextPath = String(formData.get("next") || "/bookings")
+
+  if (!username || !password) {
+    return {
+      success: false,
+      message: "Please enter your admin username and password.",
+    }
+  }
+
+  if (username !== ADMIN_USERNAME || password !== ADMIN_PASSWORD) {
+    return {
+      success: false,
+      message: "Invalid admin credentials.",
+    }
+  }
+
+  const cookieStore = await cookies()
+  cookieStore.set(ADMIN_COOKIE_NAME, createAdminSessionValue(), {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+  })
+
+  redirect(nextPath)
+}
+
+export async function getUpcomingAstrologyEntries(): Promise<BookingRecord[]> {
+  try {
+    const supabase = await createClient()
+
+    const { data, error } = await supabase
+      .from("astrology_submissions")
+      .select("*")
+      .is("deleted_at", null)
+      .order("english_date", { ascending: true })
+
+    if (error) {
+      console.error("Supabase error:", error)
+      return []
+    }
+
+    return data || []
+  } catch (error) {
+    console.error("Fetch error:", error)
+    return []
+  }
+}
+
+export async function getBookingsForView(): Promise<BookingRecord[]> {
+  return getUpcomingAstrologyEntries()
+}
+
+export async function updateBooking(
+  bookingId: string,
+  values: BookingUpdateInput
+): Promise<FormState> {
+  if (!(await isAdminAuthenticated())) {
+    return {
+      success: false,
+      message: "Admin access is required to edit bookings.",
+    }
+  }
+
+  try {
+    const supabase = await createClient()
+
+    const { error } = await supabase
+      .from("astrology_submissions")
+      .update({
+        name: values.name,
+        address: values.address,
+        tamil_month: values.tamil_month,
+        paksha: values.paksha,
+        tithi: values.tithi,
+        english_date: values.english_date,
+        acharryan: values.acharryan || null,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", bookingId)
+      .is("deleted_at", null)
+
+    if (error) {
+      console.error("Update error:", error)
+      return {
+        success: false,
+        message: "Unable to update booking.",
+      }
+    }
+
+    revalidatePath("/bookings")
+
+    return {
+      success: true,
+      message: "Booking updated successfully.",
+    }
+  } catch (error) {
+    console.error("Booking update error:", error)
+    return {
+      success: false,
+      message: "An unexpected error occurred while updating the booking.",
+    }
+  }
+}
+
+export async function softDeleteBooking(
+  bookingId: string
+): Promise<FormState> {
+  if (!(await isAdminAuthenticated())) {
+    return {
+      success: false,
+      message: "Admin access is required to delete bookings.",
+    }
+  }
+
+  try {
+    const supabase = await createClient()
+
+    const { error } = await supabase
+      .from("astrology_submissions")
+      .update({
+        deleted_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", bookingId)
+      .is("deleted_at", null)
+
+    if (error) {
+      console.error("Delete error:", error)
+      return {
+        success: false,
+        message: "Unable to delete booking.",
+      }
+    }
+
+    revalidatePath("/bookings")
+
+    return {
+      success: true,
+      message: "Booking deleted successfully.",
+    }
+  } catch (error) {
+    console.error("Booking delete error:", error)
+    return {
+      success: false,
+      message: "An unexpected error occurred while deleting the booking.",
+    }
+  }
 }
 
 export async function submitSubscription(
@@ -225,6 +429,7 @@ export async function saveAstrologyEntry(
     }
   }
 }
+
 
 export async function getSubscriptionsByYear(year: number): Promise<Subscription[]> {
   try {

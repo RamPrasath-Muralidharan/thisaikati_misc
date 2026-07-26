@@ -1,6 +1,6 @@
 "use client"
 
-import { FileText, Sparkles } from "lucide-react"
+import { CalendarDays, FileText, Sparkles } from "lucide-react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { cn } from "@/lib/utils"
@@ -10,6 +10,11 @@ const menuItems = [
     title: "Upayadhar- Sardha Thithi Form",
     href: "/form",
     icon: FileText,
+  },
+  {
+    title: "Bookings",
+    href: "/bookings",
+    icon: CalendarDays,
   },
 ]
 

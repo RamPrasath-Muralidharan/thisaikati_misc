@@ -1,0 +1,5 @@
+[build]
+command = "corepack pnpm install && corepack pnpm build"
+
+[deploy]
+startCommand = "corepack pnpm start"
