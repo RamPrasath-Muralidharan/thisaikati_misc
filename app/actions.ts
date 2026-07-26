@@ -4,7 +4,7 @@ import { createHash } from "crypto"
 import { revalidatePath } from "next/cache"
 import { cookies } from "next/headers"
 import { redirect } from "next/navigation"
-import { createClient } from "@/lib/supabase/server"
+import { createAdminClient, createClient } from "@/lib/supabase/server"
 
 export type Subscription = {
   id: string
@@ -21,6 +21,7 @@ export type Subscription = {
 export type AstrologyEntry = {
   id: string
   name: string
+  mobile: string | null
   address: string
   tamil_month: string
   paksha: string
@@ -33,11 +34,13 @@ export type FormState = {
   success: boolean
   message: string
   subscriptionId?: string
+  booking?: BookingRecord
 }
 
 export type BookingRecord = {
   id: string
   name: string
+  mobile: string | null
   address: string
   tamil_month: string
   paksha: string
@@ -51,6 +54,7 @@ export type BookingRecord = {
 
 export type BookingUpdateInput = {
   name: string
+  mobile: string
   address: string
   tamil_month: string
   paksha: string
@@ -138,6 +142,37 @@ export async function getBookingsForView(): Promise<BookingRecord[]> {
   return getUpcomingAstrologyEntries()
 }
 
+export async function getAstrologyEntriesByMobile(
+  mobile: string
+): Promise<BookingRecord[]> {
+  const normalizedMobile = mobile.trim()
+
+  if (!/^[0-9]{10}$/.test(normalizedMobile)) {
+    return []
+  }
+
+  try {
+    const supabase = await createClient()
+
+    const { data, error } = await supabase
+      .from("astrology_submissions")
+      .select("*")
+      .eq("mobile", normalizedMobile)
+      .is("deleted_at", null)
+      .order("created_at", { ascending: false })
+
+    if (error) {
+      console.error("Mobile lookup error:", error)
+      return []
+    }
+
+    return data || []
+  } catch (error) {
+    console.error("Mobile lookup fetch error:", error)
+    return []
+  }
+}
+
 export async function updateBooking(
   bookingId: string,
   values: BookingUpdateInput
@@ -150,12 +185,20 @@ export async function updateBooking(
   }
 
   try {
-    const supabase = await createClient()
+    if (!/^[0-9]{10}$/.test(values.mobile)) {
+      return {
+        success: false,
+        message: "Please enter a valid 10-digit mobile number.",
+      }
+    }
+
+    const supabase = await createAdminClient()
 
     const { error } = await supabase
       .from("astrology_submissions")
       .update({
         name: values.name,
+        mobile: values.mobile,
         address: values.address,
         tamil_month: values.tamil_month,
         paksha: values.paksha,
@@ -176,6 +219,7 @@ export async function updateBooking(
     }
 
     revalidatePath("/bookings")
+    revalidatePath("/form")
 
     return {
       success: true,
@@ -201,7 +245,7 @@ export async function softDeleteBooking(
   }
 
   try {
-    const supabase = await createClient()
+    const supabase = await createAdminClient()
 
     const { error } = await supabase
       .from("astrology_submissions")
@@ -221,6 +265,7 @@ export async function softDeleteBooking(
     }
 
     revalidatePath("/bookings")
+    revalidatePath("/form")
 
     return {
       success: true,
@@ -312,6 +357,7 @@ export async function saveAstrologyEntry(
   formData: FormData
 ): Promise<FormState> {
   const name = String(formData.get("name") || "").trim()
+  const mobile = String(formData.get("mobile") || "").trim()
   const address = String(formData.get("address") || "").trim()
   const tamilMonth = String(formData.get("tamil_month") || "").trim()
   const paksha = String(formData.get("paksha") || "").trim()
@@ -319,10 +365,17 @@ export async function saveAstrologyEntry(
   const englishDate = String(formData.get("english_date") || "").trim()
   const acharryan = String(formData.get("acharryan") || "").trim()
 
-  if (!name || !address || !tamilMonth || !paksha || !tithi || !englishDate) {
+  if (!name || !mobile || !address || !tamilMonth || !paksha || !tithi || !englishDate) {
     return {
       success: false,
       message: "All fields are required.",
+    }
+  }
+
+  if (!/^[0-9]{10}$/.test(mobile)) {
+    return {
+      success: false,
+      message: "Please enter a valid 10-digit mobile number.",
     }
   }
 
@@ -367,12 +420,14 @@ export async function saveAstrologyEntry(
     const { data: duplicate, error: duplicateError } = await supabase
       .from("astrology_submissions")
       .select("id")
+      .eq("mobile", mobile)
       .eq("name", name)
       .eq("address", address)
       .eq("tamil_month", tamilMonth)
       .eq("paksha", paksha)
       .eq("tithi", tithi)
       .eq("english_date", englishDate)
+      .is("deleted_at", null)
       .maybeSingle()
 
     if (duplicateError) {
@@ -390,6 +445,7 @@ export async function saveAstrologyEntry(
       .from("astrology_submissions")
       .insert({
         name,
+        mobile,
         address,
         tamil_month: tamilMonth,
         paksha,
@@ -397,7 +453,7 @@ export async function saveAstrologyEntry(
         english_date: englishDate,
         acharryan: acharryan || null,
       })
-      .select("id")
+      .select("*")
       .single()
 
     if (error) {
@@ -416,10 +472,14 @@ export async function saveAstrologyEntry(
       }
     }
 
+    revalidatePath("/form")
+    revalidatePath("/bookings")
+
     return {
       success: true,
       message: "Your Panchangam entry was saved successfully.",
       subscriptionId: data.id,
+      booking: data,
     }
   } catch (error) {
     console.error("Submission error:", error)

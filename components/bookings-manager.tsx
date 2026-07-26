@@ -41,6 +41,7 @@ export function BookingsManager({ initialBookings }: BookingsManagerProps) {
   const [isDeleteOpen, setIsDeleteOpen] = useState(false)
   const [formState, setFormState] = useState<BookingUpdateInput>({
     name: "",
+    mobile: "",
     address: "",
     tamil_month: "",
     paksha: "",
@@ -64,6 +65,7 @@ export function BookingsManager({ initialBookings }: BookingsManagerProps) {
     setSelectedBooking(booking)
     setFormState({
       name: booking.name,
+      mobile: booking.mobile || "",
       address: booking.address,
       tamil_month: booking.tamil_month,
       paksha: booking.paksha,
@@ -78,6 +80,7 @@ export function BookingsManager({ initialBookings }: BookingsManagerProps) {
     setSelectedBooking(booking)
     setFormState({
       name: booking.name,
+      mobile: booking.mobile || "",
       address: booking.address,
       tamil_month: booking.tamil_month,
       paksha: booking.paksha,
@@ -147,6 +150,7 @@ export function BookingsManager({ initialBookings }: BookingsManagerProps) {
             <thead className="bg-sky-50">
               <tr>
                 <th className="px-4 py-3 text-left text-sm font-semibold text-sky-700">Name</th>
+                <th className="px-4 py-3 text-left text-sm font-semibold text-sky-700">Mobile</th>
                 <th className="px-4 py-3 text-left text-sm font-semibold text-sky-700">Date</th>
                 <th className="px-4 py-3 text-left text-sm font-semibold text-sky-700">Month / Paksha / Tithi</th>
                 <th className="px-4 py-3 text-left text-sm font-semibold text-sky-700">Action</th>
@@ -156,6 +160,7 @@ export function BookingsManager({ initialBookings }: BookingsManagerProps) {
               {sortedBookings.map((booking) => (
                 <tr key={booking.id} className="hover:bg-sky-50/60">
                   <td className="px-4 py-3 text-sm text-sky-900">{booking.name}</td>
+                  <td className="px-4 py-3 text-sm text-sky-700">{booking.mobile || "-"}</td>
                   <td className="px-4 py-3 text-sm text-sky-700">{booking.english_date}</td>
                   <td className="px-4 py-3 text-sm text-sky-700">{booking.tamil_month} / {booking.paksha} / {booking.tithi}</td>
                   <td className="px-4 py-3 text-sm">
@@ -195,6 +200,7 @@ export function BookingsManager({ initialBookings }: BookingsManagerProps) {
             <div className="space-y-3 text-sm text-sky-800">
               <div className="rounded-2xl border border-sky-100 bg-sky-50 p-4">
                 <p className="text-lg font-semibold text-sky-900">{selectedBooking.name}</p>
+                <p className="mt-1 font-medium">{selectedBooking.mobile || "-"}</p>
                 <p className="mt-2 whitespace-pre-wrap">{selectedBooking.address}</p>
               </div>
               <div className="grid gap-3 md:grid-cols-2">
@@ -237,6 +243,15 @@ export function BookingsManager({ initialBookings }: BookingsManagerProps) {
               <div className="space-y-2">
                 <Label>Name</Label>
                 <Input value={formState.name} onChange={(e) => setFormState((current) => ({ ...current, name: e.target.value }))} />
+              </div>
+              <div className="space-y-2">
+                <Label>Mobile</Label>
+                <Input
+                  value={formState.mobile}
+                  onChange={(e) => setFormState((current) => ({ ...current, mobile: e.target.value.replace(/\D/g, "").slice(0, 10) }))}
+                  inputMode="numeric"
+                  maxLength={10}
+                />
               </div>
               <div className="space-y-2">
                 <Label>Address</Label>

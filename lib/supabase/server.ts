@@ -28,3 +28,27 @@ export async function createClient() {
     },
   )
 }
+
+export async function createAdminClient() {
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL
+  const supabaseServiceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY
+
+  if (!supabaseUrl || !supabaseServiceRoleKey) {
+    throw new Error("SUPABASE_SERVICE_ROLE_KEY is required for admin booking changes.")
+  }
+
+  return createServerClient(
+    supabaseUrl,
+    supabaseServiceRoleKey,
+    {
+      cookies: {
+        getAll() {
+          return []
+        },
+        setAll() {
+          // No-op for this app's server actions and route rendering.
+        },
+      },
+    },
+  )
+}
