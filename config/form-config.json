@@ -1,0 +1,10 @@
+{
+  "extraFields": [
+    {
+      "name": "acharryan",
+      "label": "Acharryan",
+      "type": "text",
+      "placeholder": "Enter Acharryan details"
+    }
+  ]
+}
