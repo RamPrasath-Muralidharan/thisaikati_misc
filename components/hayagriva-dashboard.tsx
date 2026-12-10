@@ -112,7 +112,7 @@ export function HayagrivaDashboard({
         <div className="border-b border-sky-100 bg-sky-50 px-6 py-5">
           <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
             <div>
-              <p className="text-sm font-semibold uppercase tracking-[0.3em] text-sky-600">Hayagriva Shasranama</p>
+              <p className="text-sm font-semibold uppercase tracking-[0.3em] text-sky-600">Hayagriva Sahasranama</p>
               <h1 className="text-xl font-semibold text-sky-900">Registration dashboard</h1>
             </div>
             <div className="flex items-center gap-2">
