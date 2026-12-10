@@ -640,7 +640,7 @@ export async function registerHayagriva(
 
 export async function getHayagrivaRegistrations(): Promise<HayagrivaRegistration[]> {
   try {
-    const supabase = await createClient()
+    const supabase = await createAdminClient()
     const { data, error } = await supabase
       .from("hayagriva_registrations")
       .select("*")
