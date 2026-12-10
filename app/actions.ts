@@ -116,7 +116,7 @@ export async function loginAdmin(
   const nextPath = getSafeNextPath(String(formData.get("next") || "/bookings"))
 
   if (!hasAdminConfiguration()) {
-    return { success: false, message: "Admin login is unavailable until ADMIN_USERNAME, ADMIN_PASSWORD, and a 32-character ADMIN_SESSION_SECRET are configured." }
+    return { success: false, message: "Admin login is unavailable on this deployment. Add ADMIN_USERNAME, ADMIN_PASSWORD, and an ADMIN_SESSION_SECRET of at least 32 characters to the hosting environment variables, then redeploy." }
   }
 
   if (!username || !password) {

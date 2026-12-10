@@ -22,7 +22,20 @@ pnpm dev
 
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Deployment environment variables
+
+Configure these variables in Railway, Vercel, or the selected hosting platform:
+
+```env
+NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-or-publishable-key
+SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
+ADMIN_USERNAME=your-admin-username
+ADMIN_PASSWORD=your-strong-admin-password
+ADMIN_SESSION_SECRET=your-random-secret-at-least-32-characters
+```
+
+Redeploy after changing environment variables. Never commit `.env.local` or the service-role key. Run `scripts/003_create_hayagriva_registrations.sql` and `scripts/004_lock_down_public_access.sql` in the Supabase SQL Editor.
 
 ## Learn More
 
