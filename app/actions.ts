@@ -1,6 +1,6 @@
 "use server"
 
-import { createHash } from "crypto"
+import { createHmac, randomBytes, timingSafeEqual } from "crypto"
 import { revalidatePath } from "next/cache"
 import { cookies } from "next/headers"
 import { redirect } from "next/navigation"
@@ -30,11 +30,25 @@ export type AstrologyEntry = {
   created_at: string
 }
 
+export type HayagrivaRegistration = {
+  id: string
+  kid_name: string
+  address: string
+  phone_number: string
+  registration_cost: number
+  token_number: string
+  is_verified: boolean
+  verified_at: string | null
+  verified_by: string | null
+  created_at: string
+}
+
 export type FormState = {
   success: boolean
   message: string
   subscriptionId?: string
   booking?: BookingRecord
+  registration?: HayagrivaRegistration
 }
 
 export type BookingRecord = {
@@ -64,18 +78,28 @@ export type BookingUpdateInput = {
 }
 
 const ADMIN_COOKIE_NAME = "admin_session"
-const ADMIN_USERNAME = process.env.ADMIN_USERNAME || "admin"
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "admin123"
-const ADMIN_SESSION_SECRET = process.env.ADMIN_SESSION_SECRET || "change-me"
+const ADMIN_USERNAME = process.env.ADMIN_USERNAME
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD
+const ADMIN_SESSION_SECRET = process.env.ADMIN_SESSION_SECRET
+
+function hasAdminConfiguration() {
+  return Boolean(ADMIN_USERNAME && ADMIN_PASSWORD && ADMIN_SESSION_SECRET && ADMIN_SESSION_SECRET.length >= 32)
+}
 
 function createAdminSessionValue() {
-  return createHash("sha256")
-    .update(`${ADMIN_USERNAME}:${ADMIN_SESSION_SECRET}`)
-    .digest("hex")
+  if (!hasAdminConfiguration()) throw new Error("Admin authentication is not configured.")
+  return createHmac("sha256", ADMIN_SESSION_SECRET!).update(ADMIN_USERNAME!).digest("hex")
 }
 
 function verifyAdminSession(value?: string | null) {
-  return Boolean(value && value === createAdminSessionValue())
+  if (!hasAdminConfiguration() || !value || !/^[a-f0-9]{64}$/.test(value)) return false
+  const supplied = Buffer.from(value, "hex")
+  const expected = Buffer.from(createAdminSessionValue(), "hex")
+  return supplied.length === expected.length && timingSafeEqual(supplied, expected)
+}
+
+function getSafeNextPath(value: string) {
+  return value.startsWith("/") && !value.startsWith("//") && !value.includes(String.fromCharCode(92)) ? value : "/bookings"
 }
 
 export async function isAdminAuthenticated() {
@@ -88,8 +112,12 @@ export async function loginAdmin(
   formData: FormData
 ): Promise<FormState> {
   const username = String(formData.get("username") || "").trim()
-  const password = String(formData.get("password") || "").trim()
-  const nextPath = String(formData.get("next") || "/bookings")
+  const password = String(formData.get("password") || "")
+  const nextPath = getSafeNextPath(String(formData.get("next") || "/bookings"))
+
+  if (!hasAdminConfiguration()) {
+    return { success: false, message: "Admin login is unavailable until ADMIN_USERNAME, ADMIN_PASSWORD, and a 32-character ADMIN_SESSION_SECRET are configured." }
+  }
 
   if (!username || !password) {
     return {
@@ -111,14 +139,16 @@ export async function loginAdmin(
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
     path: "/",
+    maxAge: 60 * 60 * 8,
   })
 
   redirect(nextPath)
 }
 
 export async function getUpcomingAstrologyEntries(): Promise<BookingRecord[]> {
+  if (!(await isAdminAuthenticated())) return []
   try {
-    const supabase = await createClient()
+    const supabase = await createAdminClient()
 
     const { data, error } = await supabase
       .from("astrology_submissions")
@@ -145,6 +175,7 @@ export async function getBookingsForView(): Promise<BookingRecord[]> {
 export async function getAstrologyEntriesByMobile(
   mobile: string
 ): Promise<BookingRecord[]> {
+  if (!(await isAdminAuthenticated())) return []
   const normalizedMobile = mobile.trim()
 
   if (!/^[0-9]{10}$/.test(normalizedMobile)) {
@@ -152,7 +183,7 @@ export async function getAstrologyEntriesByMobile(
   }
 
   try {
-    const supabase = await createClient()
+    const supabase = await createAdminClient()
 
     const { data, error } = await supabase
       .from("astrology_submissions")
@@ -314,7 +345,7 @@ export async function submitSubscription(
   }
 
   try {
-    const supabase = await createClient()
+    const supabase = await createAdminClient()
 
     const { data, error } = await supabase
       .from("subscriptions")
@@ -415,7 +446,7 @@ export async function saveAstrologyEntry(
   }
 
   try {
-    const supabase = await createClient()
+    const supabase = await createAdminClient()
 
     const { data: duplicate, error: duplicateError } = await supabase
       .from("astrology_submissions")
@@ -432,6 +463,7 @@ export async function saveAstrologyEntry(
 
     if (duplicateError) {
       console.error("Duplicate check error:", duplicateError)
+      return { success: false, message: "Unable to check for duplicate submissions. Please try again." }
     }
 
     if (duplicate) {
@@ -490,10 +522,10 @@ export async function saveAstrologyEntry(
   }
 }
 
-
 export async function getSubscriptionsByYear(year: number): Promise<Subscription[]> {
+  if (!(await isAdminAuthenticated())) return []
   try {
-    const supabase = await createClient()
+    const supabase = await createAdminClient()
 
     const { data, error } = await supabase
       .from("subscriptions")
@@ -514,8 +546,9 @@ export async function getSubscriptionsByYear(year: number): Promise<Subscription
 }
 
 export async function getSubscriptionsByMonth(month: string): Promise<Subscription[]> {
+  if (!(await isAdminAuthenticated())) return []
   try {
-    const supabase = await createClient()
+    const supabase = await createAdminClient()
 
     const { data, error } = await supabase
       .from("subscriptions")
@@ -532,5 +565,206 @@ export async function getSubscriptionsByMonth(month: string): Promise<Subscripti
   } catch (error) {
     console.error("Fetch error:", error)
     return []
+  }
+}
+
+// Hayagriva Registration
+
+export async function registerHayagriva(
+  prevState: FormState,
+  formData: FormData
+): Promise<FormState> {
+  const name = formData.get("name") as string
+  const email = formData.get("email") as string
+  const mobile = formData.get("mobile") as string
+  const address = formData.get("address") as string
+
+  if (!name || !email || !mobile || !address) {
+    return {
+      success: false,
+      message: "All fields are required",
+    }
+  }
+
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+  if (!emailRegex.test(email)) {
+    return {
+      success: false,
+      message: "Please enter a valid email address",
+    }
+  }
+
+  const mobileRegex = /^[0-9]{10}$/
+  if (!mobileRegex.test(mobile)) {
+    return {
+      success: false,
+      message: "Please enter a valid 10-digit mobile number",
+    }
+  }
+
+  try {
+    const supabase = await createAdminClient()
+
+    const { data, error } = await supabase
+      .from("hayagriva_registrations")
+      .insert({
+        name,
+        email,
+        mobile,
+        address,
+      })
+      .select("id")
+      .single()
+
+    if (error) {
+      console.error("Supabase error:", error)
+      return {
+        success: false,
+        message: "Failed to register. Please try again.",
+      }
+    }
+
+    return {
+      success: true,
+      message: "Registration successful!",
+      subscriptionId: data.id,
+    }
+  } catch (error) {
+    console.error("Registration error:", error)
+    return {
+      success: false,
+      message: "An unexpected error occurred. Please try again.",
+    }
+  }
+}
+
+export async function getHayagrivaRegistrations(): Promise<HayagrivaRegistration[]> {
+  try {
+    const supabase = await createClient()
+    const { data, error } = await supabase
+      .from("hayagriva_registrations")
+      .select("*")
+      .order("created_at", { ascending: false })
+
+    if (error) {
+      console.error("Hayagriva dashboard fetch error:", error)
+      return []
+    }
+
+    return data || []
+  } catch (error) {
+    console.error("Hayagriva dashboard fetch error:", error)
+    return []
+  }
+}
+
+export async function updateHayagrivaRegistration(
+  registrationId: string,
+  values: Pick<HayagrivaRegistration, "kid_name" | "phone_number" | "address"> & { is_verified: boolean }
+): Promise<FormState> {
+  if (!(await isAdminAuthenticated())) {
+    return { success: false, message: "Admin access is required to update registrations." }
+  }
+
+  const kidName = values.kid_name.trim()
+  const phoneNumber = values.phone_number.trim()
+  const address = values.address.trim()
+
+  if (!kidName || !phoneNumber || !address) {
+    return { success: false, message: "Name, phone number, and address are required." }
+  }
+  if (!/^\d{10}$/.test(phoneNumber)) {
+    return { success: false, message: "Please enter a valid 10-digit phone number." }
+  }
+
+  try {
+    const supabase = await createAdminClient()
+    const now = new Date().toISOString()
+    const { error } = await supabase
+      .from("hayagriva_registrations")
+      .update({
+        kid_name: kidName,
+        phone_number: phoneNumber,
+        address,
+        is_verified: values.is_verified,
+        verified_at: values.is_verified ? now : null,
+        verified_by: values.is_verified ? ADMIN_USERNAME! : null,
+      })
+      .eq("id", registrationId)
+
+    if (error) {
+      console.error("Hayagriva update error:", error)
+      return { success: false, message: "Unable to update registration." }
+    }
+
+    revalidatePath("/hayagriva/dashboard")
+    revalidatePath("/hayagriva")
+    return { success: true, message: values.is_verified ? "Registration verified successfully." : "Verification removed successfully." }
+  } catch (error) {
+    console.error("Hayagriva update error:", error)
+    return { success: false, message: "Unable to update registration." }
+  }
+}
+
+export async function saveHayagrivaRegistration(
+  prevState: FormState,
+  formData: FormData
+): Promise<FormState> {
+  const kidName = String(formData.get("kid_name") || "").trim()
+  const address = String(formData.get("address") || "").trim()
+  const phoneNumber = String(formData.get("phone_number") || "").trim()
+  const registrationCost = 150
+
+  if (!kidName || !address || !phoneNumber) {
+    return { success: false, message: "All fields are required." }
+  }
+  if (kidName.length > 100) {
+    return { success: false, message: "Kid's name must be 100 characters or fewer." }
+  }
+  if (!/^\d{10}$/.test(phoneNumber)) {
+    return { success: false, message: "Please enter a valid 10-digit phone number." }
+  }
+  if (address.length > 500) {
+    return { success: false, message: "Address must be 500 characters or fewer." }
+  }
+
+  try {
+    const supabase = await createAdminClient()
+    const { data, error } = await supabase
+      .from("hayagriva_registrations")
+      .insert({
+        kid_name: kidName,
+        address,
+        phone_number: phoneNumber,
+        registration_cost: registrationCost,
+      })
+      .select("*")
+      .single()
+
+    if (error) {
+      console.error("Hayagriva registration error:", error)
+      if (error.code === "42P01" || /relation .*hayagriva_registrations.* does not exist/i.test(error.message)) {
+        return { success: false, message: "The Hayagriva registration table has not been created yet. Run scripts/003_create_hayagriva_registrations.sql." }
+      }
+      if (error.code === "PGRST002" || /schema cache|could not query the database/i.test(error.message)) {
+        return { success: false, message: "Supabase database setup is incomplete. Run scripts/003_create_hayagriva_registrations.sql, then reload the schema cache." }
+      }
+      return { success: false, message: "Failed to save the registration. Please try again." }
+    }
+
+    revalidatePath("/hayagriva")
+    revalidatePath("/hayagriva/dashboard")
+    return {
+      success: true,
+      message: "Registration saved successfully.",
+      registration: data,
+    }
+  } catch (error) {
+    console.error("Hayagriva submission error:", error)
+    const errorMessage = error instanceof Error ? error.message : ""
+    if (/URL and Key are required|Supabase.*(URL|Key)/i.test(errorMessage)) {
+      return { success: false, message: "Registration is not configured. Please set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY." }
+    }
+    return { success: false, message: "An unexpected error occurred. Please try again." }
   }
 }

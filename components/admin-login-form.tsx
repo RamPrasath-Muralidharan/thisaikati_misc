@@ -15,7 +15,11 @@ const initialState: FormState = {
   message: "",
 }
 
-export function AdminLoginForm() {
+interface AdminLoginFormProps {
+  nextPath?: string
+}
+
+export function AdminLoginForm({ nextPath = "/bookings" }: AdminLoginFormProps) {
   const [state, formAction, isPending] = useActionState(loginAdmin, initialState)
 
   useEffect(() => {
@@ -43,7 +47,7 @@ export function AdminLoginForm() {
       </div>
 
       <form action={formAction} className="space-y-5 p-8">
-        <input type="hidden" name="next" value="/bookings" />
+        {nextPath && <input type="hidden" name="next" value={nextPath} />}
         <div className="space-y-2">
           <Label htmlFor="username">Username</Label>
           <Input id="username" name="username" placeholder="Enter admin username" required />

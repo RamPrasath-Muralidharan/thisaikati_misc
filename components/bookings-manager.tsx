@@ -51,8 +51,6 @@ export function BookingsManager({ initialBookings }: BookingsManagerProps) {
   })
   const [isSubmitting, setIsSubmitting] = useState(false)
 
-  const canManage = true
-
   const sortedBookings = useMemo(() => {
     return [...bookings].sort((a, b) => {
       const dateA = new Date(a.english_date.split("/").reverse().join("-"))
@@ -138,9 +136,14 @@ export function BookingsManager({ initialBookings }: BookingsManagerProps) {
               <p className="text-sm font-semibold uppercase tracking-[0.3em] text-sky-600">Bookings</p>
               <h2 className="text-xl font-semibold text-sky-900">Upcoming bookings table</h2>
             </div>
-            <div className="flex items-center gap-2 rounded-full bg-sky-600 px-3 py-1 text-sm font-medium text-white">
-              <ShieldCheck className="h-4 w-4" />
-              Admin access enabled
+            <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 rounded-full bg-sky-600 px-3 py-1 text-sm font-medium text-white">
+                <ShieldCheck className="h-4 w-4" />
+                Admin access enabled
+              </div>
+              <Link href="/admin/logout" className="inline-flex items-center rounded-md border border-sky-200 px-3 py-2 text-sm font-medium text-sky-700 hover:bg-sky-50">
+                <LogOut className="mr-2 h-4 w-4" /> Sign out
+              </Link>
             </div>
           </div>
         </div>
@@ -168,19 +171,12 @@ export function BookingsManager({ initialBookings }: BookingsManagerProps) {
                       <Button size="sm" variant="outline" onClick={() => openBooking(booking)}>
                         <Eye className="mr-2 h-4 w-4" /> View
                       </Button>
-                      {canManage ? (
-                        <>
-                          <Button size="sm" variant="secondary" onClick={() => openEdit(booking)}>
-                            <Pencil className="mr-2 h-4 w-4" /> Edit
-                          </Button>
-                          <Button size="sm" variant="destructive" onClick={() => openDelete(booking)}>
-                            <Trash2 className="mr-2 h-4 w-4" /> Delete
-                          </Button>
-                        </>
-                      ) : null}
-                      <Link href="/admin/login" className="inline-flex items-center rounded-md border border-sky-200 px-3 py-2 text-sm font-medium text-sky-700 hover:bg-sky-50">
-                        <LogOut className="mr-2 h-4 w-4" /> Sign in
-                      </Link>
+                      <Button size="sm" variant="secondary" onClick={() => openEdit(booking)}>
+                        <Pencil className="mr-2 h-4 w-4" /> Edit
+                      </Button>
+                      <Button size="sm" variant="destructive" onClick={() => openDelete(booking)}>
+                        <Trash2 className="mr-2 h-4 w-4" /> Delete
+                      </Button>
                     </div>
                   </td>
                 </tr>

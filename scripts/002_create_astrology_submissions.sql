@@ -32,10 +32,5 @@ create index if not exists astrology_submissions_mobile_idx
 
 alter table public.astrology_submissions enable row level security;
 
-create policy "Allow public inserts" on public.astrology_submissions
-  for insert
-  with check (true);
-
-create policy "Allow public select" on public.astrology_submissions
-  for select
-  using (true);
+drop policy if exists "Allow public inserts" on public.astrology_submissions;
+drop policy if exists "Allow public select" on public.astrology_submissions;

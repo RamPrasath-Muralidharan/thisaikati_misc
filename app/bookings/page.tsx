@@ -1,8 +1,10 @@
 import { MainLayout } from "@/components/main-layout"
 import { BookingsManager } from "@/components/bookings-manager"
-import { getBookingsForView } from "@/app/actions"
+import { getBookingsForView, isAdminAuthenticated } from "@/app/actions"
+import { redirect } from "next/navigation"
 
 export default async function BookingsPage() {
+  if (!(await isAdminAuthenticated())) redirect("/admin/login?next=%2Fbookings")
   const bookings = await getBookingsForView()
 
   return (

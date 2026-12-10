@@ -15,12 +15,6 @@ CREATE TABLE IF NOT EXISTS public.subscriptions (
 -- Enable Row Level Security
 ALTER TABLE public.subscriptions ENABLE ROW LEVEL SECURITY;
 
--- Policy to allow anyone to insert (public form)
-CREATE POLICY "Allow public inserts" ON public.subscriptions
-  FOR INSERT
-  WITH CHECK (true);
-
--- Policy to allow reading subscriptions
-CREATE POLICY "Allow public select" ON public.subscriptions
-  FOR SELECT
-  USING (true);
+-- Public database access is closed. Validated server actions use the service role.
+DROP POLICY IF EXISTS "Allow public inserts" ON public.subscriptions;
+DROP POLICY IF EXISTS "Allow public select" ON public.subscriptions;
