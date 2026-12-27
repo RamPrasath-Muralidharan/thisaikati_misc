@@ -53,7 +53,7 @@ export function HayagrivaRegistrationForm() {
             </div>
             <div>
               <p className="text-sm uppercase tracking-[0.3em] text-sky-100">Archai Registration</p>
-              <h1 className="text-2xl font-semibold"> ">
+              <h1 className="text-2xl font-semibold">
 ஸ்ரீ ஹயக்ரீவ சஹஸ்ரநாமம் அர்ச்சனை - (Sri Hayagriva Sahasranama Archanai)</h1>
             </div>
           </div>
