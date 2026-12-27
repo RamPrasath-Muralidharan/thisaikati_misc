@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache"
 import { cookies } from "next/headers"
 import { redirect } from "next/navigation"
 import { createAdminClient, createClient } from "@/lib/supabase/server"
+import { getHayagrivaSangalpam } from "@/lib/hayagriva-sangalpam"
 
 export type Subscription = {
   id: string
@@ -713,10 +714,14 @@ export async function saveHayagrivaRegistration(
   const kidName = String(formData.get("kid_name") || "").trim()
   const address = String(formData.get("address") || "").trim()
   const phoneNumber = String(formData.get("phone_number") || "").trim()
-  const registrationCost = 150
+  const sangalpamId = String(formData.get("sangalpam") || "")
+  const sangalpam = getHayagrivaSangalpam(sangalpamId)
 
-  if (!kidName || !address || !phoneNumber) {
+  if (!kidName || !address || !phoneNumber || !sangalpamId) {
     return { success: false, message: "All fields are required." }
+  }
+  if (!sangalpam) {
+    return { success: false, message: "Please select a valid sangalpam." }
   }
   if (kidName.length > 100) {
     return { success: false, message: "Kid's name must be 100 characters or fewer." }
@@ -736,7 +741,7 @@ export async function saveHayagrivaRegistration(
         kid_name: kidName,
         address,
         phone_number: phoneNumber,
-        registration_cost: registrationCost,
+        registration_cost: sangalpam.amount,
       })
       .select("*")
       .single()

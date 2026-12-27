@@ -1,11 +1,18 @@
 "use client"
 
-import { Baby, CalendarDays, FileText, LayoutDashboard, Sparkles } from "lucide-react"
+import { CalendarDays, FileText, LayoutDashboard, Sparkles, type LucideIcon } from "lucide-react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { cn } from "@/lib/utils"
 
-const menuItems = [
+type MenuItem = {
+	title: string
+	href: string
+	icon?: LucideIcon
+	image?: string
+}
+
+const menuItems: MenuItem[] = [
 	{
 		title: "Upayadhar- Sardha Thithi Form",
 		href: "/form",
@@ -19,7 +26,7 @@ const menuItems = [
 	{
 		title: "Hayagriva Registration",
 		href: "/hayagriva",
-		icon: Baby,
+		image: "/images/hayagriva-form-header.jpeg",
 	},
 	{
 		title: "Hayagriva Dashboard",
@@ -54,7 +61,11 @@ export function AppSidebar() {
 											: "bg-white/60 text-sky-800 border-sky-200 hover:bg-gradient-to-r hover:from-sky-100 hover:to-blue-100 hover:border-sky-300 hover:shadow-md"
 									)}
 								>
-									<item.icon className={cn("h-5 w-5", isActive ? "text-white" : "text-sky-600")} />
+									{item.image ? (
+										<img src={item.image} alt="" className="h-5 w-5 shrink-0 rounded object-cover" />
+									) : item.icon ? (
+										<item.icon className={cn("h-5 w-5", isActive ? "text-white" : "text-sky-600")} />
+									) : null}
 									{item.title}
 								</Link>
 							</li>
